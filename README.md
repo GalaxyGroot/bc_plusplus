@@ -35,6 +35,22 @@ The bundled `bc.exe` needs the MSYS runtime DLLs, which those provide.
      ```
      To use them from anywhere, add the `usr/bin` folder to your `PATH`.
 
+### Linux and macOS
+
+**Not supported yet.** `bc.exe`, `dc.exe`, `sbc.exe` and `gbc.exe` in this package are
+Windows programs, and `gbc` is a .NET Framework app, so none of them run
+natively on Linux or macOS. What does work today is the math library:
+
+```
+# needs GNU bc 1.07 or newer (on macOS: brew install bc)
+BC_LINE_LENGTH=0 bc -l usr/share/bc/scilib.bc
+```
+
+That gives you the `sbc` function set (`sin`, `log10`, `fact`, `pw`, ...). It
+has no banner or `sbc>` prompt and no `1e9` rewriting, and there is no `gbc`.
+This route is untested on those systems. A proper cross-platform `sbc`/`gbc`
+is on the to-do list.
+
 ## 2. Try it in one minute
 
 ### `sbc` - the scientific calculator
@@ -73,6 +89,8 @@ gbc> translate 2 0      <- pan 2 to the right
 gbc> status             <- list curves, zoom and pan
 gbc> clear              <- remove all curves
 gbc> reset              <- back to zoom 10, no pan
+gbc> a=2                <- variables and functions are remembered
+gbc> y = a*sin(x)       <- ...and can be plotted
 gbc> fact(6)            <- anything else is a normal calculation
 gbc> quit
 ```
@@ -156,8 +174,9 @@ A printable version of this diagram is in [`doc/architecture.html`](doc/architec
 
 ## 5. Good to know
 
-- `gbc` forgets variables between lines: each line is run on its own, so `a=5`
-  then `a*2` does not work at the `gbc>` prompt. Use `sbc` for that.
+- `gbc` remembers your assignments and `define` blocks (`a=2`, then `y = a*x`).
+  It does this by replaying them in front of every run, so very slow
+  definitions slow every redraw. Type `forget` to clear them.
 - `gbc` plots explicit curves `y = f(x)` only (not `x^2 + y^2 = 1`).
 - Plain `bc` has no prompt. The `sbc>` / `gbc>` prompts come from the wrappers.
 - `sbc` handles input line by line, so bc's own line-editing shortcuts

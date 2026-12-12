@@ -4,12 +4,28 @@
  * (the sbc / sbc.cmd wrappers in usr/bin do this automatically)
  */
 
-scale = 20
+scale = 40
 pi = 4 * a(1)
+scale = 20
+pi = pi / 1   /* 3.14159265358979323846: every digit correct (4*a(1) at scale 20 is off by ~2e-20) */
 
 /* --- trig extras (s, c, a already built in via -l) --- */
 define t(x) {
-    return s(x) / c(x)
+    auto os, cv
+    os = scale
+    scale = os + 10
+    cv = c(x)
+    scale = os
+    /* cos is zero to within the working precision: tan is undefined here
+     * (pi/2, 3pi/2, ...), not "a very large number" */
+    if (abs(cv) * 10 ^ os < 1) {
+        print "tan: undefined here (cos(x) is 0)\n"
+        return (1 / 0)
+    }
+    scale = os + 10
+    cv = s(x) / c(x)
+    scale = os
+    return rr(cv)
 }
 
 /* friendly aliases, since bc's built-ins use single-letter names (s, c, a).
@@ -87,6 +103,40 @@ define isint(x) {
     return r
 }
 
+/* round r (computed with 10 spare digits) to the current scale; plain bc
+ * division truncates, which turned log2(8)-style results into
+ * 3.00000000000000000002 / 2.99999999999999999999 */
+define rr(r) {
+    auto os, m, t
+    os = scale
+    m = 10 ^ os
+    scale = os + 10
+    if (r >= 0) t = r * m + 0.5
+    if (r < 0) t = r * m - 0.5
+    scale = 0
+    t = t / 1
+    scale = os
+    return t / m
+}
+
+/* log of x in base b, evaluated with spare digits then rounded */
+define lg(x, b) {
+    auto os, r
+    if (x <= 0) {
+        print "log: x must be > 0\n"
+        return (1 / 0)
+    }
+    if (b <= 0 || b == 1) {
+        print "log: base must be > 0 and != 1\n"
+        return (1 / 0)
+    }
+    os = scale
+    scale = os + 10
+    r = l(x) / l(b)
+    scale = os
+    return rr(r)
+}
+
 /* --- logs / exponentials (l, e already built in via -l) --- */
 
 /* friendly alias for bc's l(x): "ln" is the standard name for natural log */
@@ -104,29 +154,37 @@ define exp(x) {
 }
 
 define log10(x) {
-    return ln(x) / l(10)
+    return lg(x, 10)
 }
 
 define log2(x) {
-    return ln(x) / l(2)
+    return lg(x, 2)
 }
 
 define logb(x, b) {
-    if (b <= 0 || b == 1) {
-        print "logb: base must be > 0 and != 1\n"
-        return (1 / 0)
-    }
-    return ln(x) / l(b)
+    return lg(x, b)
 }
 
 define exp10(x) {
-    return e(x * l(10))
+    auto os, r
+    os = scale
+    scale = os + 10
+    r = e(x * l(10))
+    scale = os
+    return rr(r)
 }
 
 /* real (non-integer) exponent: x^y.
  * x > 0: any y.  x == 0: y >= 0.  x < 0: only whole-number y. */
 define pw(x, y) {
-    if (x > 0) return e(y * l(x))
+    auto os, r
+    if (x > 0) {
+        os = scale
+        scale = os + 10
+        r = e(y * l(x))
+        scale = os
+        return rr(r)
+    }
     if (x == 0) {
         if (y > 0) return 0
         if (y == 0) return 1

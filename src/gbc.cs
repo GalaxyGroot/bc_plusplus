@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 
 class Gbc
 {
@@ -26,6 +27,12 @@ class Gbc
     static double dx = 0;
     static double dy = 0;
     static bool graphMode = false;
+
+    // bc statements that change state (assignments, define blocks). Every
+    // gbc input runs in a fresh sbc process, so these are replayed in front
+    // of each run - that is what makes "a=5" then "a*2" and "y = f(x)" work.
+    static readonly List<string> session = new List<string>();
+    static readonly Regex AssignRe = new Regex(@"(?<![=<>!])=(?!=)");
 
     static string sbcExePath;
     static string helpPath;
@@ -63,12 +70,22 @@ class Gbc
             line = line.Trim();
             if (line.Length == 0) continue;
 
+            // let a define { ... } span several lines
+            while (BraceBalance(line) > 0)
+            {
+                Console.Write("...> ");
+                string more = Console.ReadLine();
+                if (more == null) break;
+                line += "\n" + more.Trim();
+            }
+
             if (line == "quit" || line == "exit") break;
             else if (line == "help" || line == "-l" || line == "--list") PrintHelp();
             else if (IsCmd(line, "zoom")) HandleZoom(line);
             else if (IsCmd(line, "translate")) HandleTranslate(line);
             else if (line == "reset") HandleReset();
             else if (line == "status") HandleStatus();
+            else if (line == "forget") { session.Clear(); Console.WriteLine("Forgot all variables and functions."); }
             else if (line == "clear") { curves.Clear(); Console.WriteLine("Graph cleared."); }
             else if (IsPlotLine(line))
                 HandlePlot(line.Substring(FirstEquals(line) + 1).Trim());
@@ -78,6 +95,20 @@ class Gbc
             Console.WriteLine();
         }
         return 0;
+    }
+
+    static int BraceBalance(string s)
+    {
+        int n = 0;
+        foreach (char ch in s) { if (ch == '{') n++; else if (ch == '}') n--; }
+        return n;
+    }
+
+    // lines worth remembering: "a=5", "scale=4", "define f(x) { ... }"
+    static bool IsStateful(string expr)
+    {
+        string t = expr.TrimStart();
+        return t.StartsWith("define ") || t.StartsWith("define\t") || AssignRe.IsMatch(expr);
     }
 
     static int FirstEquals(string s)
@@ -155,6 +186,7 @@ class Gbc
         for (int i = 0; i < curves.Count; i++)
             Console.WriteLine("  y = " + curves[i].Expr + "  [" + ColorName(curves[i].ColorIndex) + "]");
         if (curves.Count == 0) Console.WriteLine("  (none)");
+        Console.WriteLine("Remembered definitions: " + session.Count + (session.Count > 0 ? "  (type 'forget' to clear)" : ""));
         Console.WriteLine("Zoom level: " + highVal.ToString(CultureInfo.InvariantCulture));
         Console.WriteLine("Translation: dx=" + dx.ToString(CultureInfo.InvariantCulture) + " dy=" + dy.ToString(CultureInfo.InvariantCulture));
     }
@@ -189,9 +221,19 @@ class Gbc
     // e.g. typing "fact(6)" behaves just like it would in sbc
     static void HandleEvalOnce(string expr)
     {
-        var lines = new List<string> { expr, "quit" };
+        var lines = new List<string>(session);
+        lines.Add("print \"@@\\n\"");   // everything before this is replay output
+        lines.Add(expr);
+        lines.Add("quit");
         string output = RunSbcBatch(lines, captureOutput: true);
+        int mark = output.IndexOf("@@");
+        if (mark >= 0)
+        {
+            int nlAt = output.IndexOf('\n', mark);
+            output = nlAt >= 0 ? output.Substring(nlAt + 1) : "";
+        }
         Console.Write(output);
+        if (lastStderr.Trim().Length == 0 && IsStateful(expr)) session.Add(expr);
         // bc's runtime/syntax errors arrive on stderr; show them instead of
         // swallowing them (plot redraws still ignore stderr - bad samples
         // just become gaps)
@@ -218,7 +260,9 @@ class Gbc
         double ymin = -highVal + dy, ymax = highVal + dy;
 
         // build one combined batch script for every curve's samples
-        var script = new List<string> { "scale=10" };
+        var script = new List<string>(session);
+        script.Add("print \"|\\n\"");   // first marker: ends the replayed lines
+        script.Add("scale=10");
         foreach (var c in curves)
         {
             for (int i = 0; i < cols; i++)
@@ -317,6 +361,7 @@ class Gbc
             }
         }
 
+        flat.RemoveAt(0); // marker that ended the replayed session lines
         var result = new double[curveCount][];
         for (int c = 0; c < curveCount; c++)
         {

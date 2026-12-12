@@ -19,6 +19,11 @@ VIEW CONTROL (only after at least one curve is plotted)
 OTHER
   <expr>             (no 'y =') evaluates once as a plain calculation,
                      same as typing it into sbc, e.g.: fact(6)
+  a=5, define f(x) { return x*x }
+                     assignments and function definitions are remembered
+                     for later lines and plots, e.g.  a=2  then  y = a*x
+                     (a define may span several lines; "...>" = continue)
+  forget             drop all remembered variables and functions
   clear              remove all plotted curves (keeps zoom/pan)
   status             show current curves, zoom, translation
   help / -l / --list   print this text
@@ -26,7 +31,7 @@ OTHER
 
 NOTES
   - v1 only plots explicit y = f(x) curves (not implicit equations like
-    x^2 + y^2 = 1, and not stored named functions yet).
+    x^2 + y^2 = 1). Remembered functions work: define f(x) {...} then y = f(x).
   - A gap in a curve means bc couldn't evaluate it at that x (e.g. a
     domain error) - not necessarily a true discontinuity.
   - Requires a terminal that understands ANSI color (Windows Terminal,
