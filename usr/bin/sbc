@@ -1,0 +1,149 @@
+#!/bin/sh
+# Scientific bc launcher: loads bc's math library (-l) plus scilib.bc,
+# and rewrites 1e9-style scientific notation (which bc's grammar doesn't
+# support) into (1*10^9) before bc ever sees it. Only lowercase 'e' is
+# rewritten: uppercase E is left alone since it's a legal hex digit in bc
+# when ibase > 14.
+dir=$(cd "$(dirname "$0")" && pwd)
+
+# sbc repurposes -l/--list as "print the scientific function cheat sheet",
+# instead of forwarding it to bc as --mathlib: sbc always auto-loads the
+# math lib + scilib.bc regardless of flags, so bc's own meaning of -l is
+# never actually needed here.
+for a in "$@"; do
+    if [ "$a" = "-l" ] || [ "$a" = "--list" ]; then
+        cat "$dir/../share/bc/scilib.help.txt"
+        exit 0
+    fi
+done
+
+quiet=0
+for a in "$@"; do
+    if [ "$a" = "-q" ] || [ "$a" = "--quiet" ]; then
+        quiet=1
+        break
+    fi
+done
+
+# Skipped under -q/--quiet so scripted/piped use gets clean stdout with
+# nothing to strip out.
+if [ "$quiet" -eq 0 ]; then
+    echo "bc++ sbc - scientific bc calculator (scale=20, math lib + scilib.bc loaded)"
+    echo "Type 'help' for the function list, 'quit' to exit."
+    echo
+fi
+
+# --- prompt/answer synchronization ---
+#
+# bc.exe's stdout used to be left inherited straight to the console, which
+# meant prompt_stdin (below) had no way to know when bc had actually
+# finished answering a line before printing the next "sbc> " prompt - the
+# prompt reliably raced ahead of bc's output ("sbc> sbc> 4" instead of
+# "sbc> 2+2" / "4" / "sbc> "), confirmed even at realistic interactive
+# typing speed, not just under piped/scripted input. sbc.exe fixed this
+# with a redirected-stdout background thread; this is the shell-script
+# equivalent using a fifo instead of a thread.
+#
+# bc.exe's stdout is redirected into $fifo. A backgrounded reader loop
+# relays $fifo to the real stdout line-by-line, stamping $tsfile with the
+# current time (nanoseconds) after each relayed line, and touching
+# $donefile once $fifo hits EOF (bc.exe exited). prompt_stdin polls both
+# after forwarding each line: wait_for_quiet returns once output has been
+# silent for $quiet_ns, or $donefile appears (bc exited, e.g. after
+# "quit" - no point waiting for "quiet" that will never resolve into more
+# output), or a hard timeout caps the wait so a hung/slow bc can't freeze
+# the prompt forever.
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/sbc.XXXXXX")
+fifo="$tmpdir/bc_out"
+tsfile="$tmpdir/ts"
+donefile="$tmpdir/done"
+mkfifo "$fifo"
+date +%s%N >"$tsfile"
+trap 'rm -rf "$tmpdir"' EXIT INT TERM
+
+(
+    while IFS= read -r outline; do
+        printf '%s\n' "$outline"
+        date +%s%N >"$tsfile"
+    done <"$fifo"
+    : >"$donefile"
+) &
+
+wait_for_quiet() {
+    quiet_ns=80000000    # 80ms: how long output must go silent before we consider bc "done"
+    max_ns=1500000000    # 1500ms: safety cap in case bc never goes quiet
+    start=$(date +%s%N)
+    while :; do
+        [ -f "$donefile" ] && return 0
+        last=0
+        read -r last <"$tsfile" 2>/dev/null
+        now=$(date +%s%N)
+        [ $((now - last)) -ge "$quiet_ns" ] && return 0
+        [ $((now - start)) -ge "$max_ns" ] && return 0
+        sleep 0.03
+    done
+}
+
+# Print an "sbc> " prompt before every input line (skipped under -q, same
+# as the banner above), THEN read - printing after the read instead would
+# mean no prompt shows until after you've already typed a line. This has
+# to be its own read loop stage in front of the sed|bc pipeline below,
+# rather than something sed/bc print themselves: bc.exe's own prompting
+# is what -q suppresses, and sed has no per-line "before" hook. The
+# prompt goes to stderr, not stdout, so it never enters the sed->bc data
+# stream.
+#
+# "help"/"-l"/"--list" typed as a full line are intercepted the same way:
+# printed straight to stderr (so they bypass the sed->bc pipe, same reason
+# as the prompt above) and NOT forwarded to bc, then the loop continues -
+# this matches gbc, where "help" works mid-session, not just as a startup
+# flag.
+prompt_stdin() {
+    while :; do
+        if [ "$quiet" -eq 0 ]; then
+            printf 'sbc> ' >&2
+        fi
+        IFS= read -r line
+        status=$?
+        if [ "$status" -ne 0 ] && [ -z "$line" ]; then
+            break
+        fi
+
+        trimmed=$(printf '%s' "$line" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+        if [ "$trimmed" = "help" ] || [ "$trimmed" = "-l" ] || [ "$trimmed" = "--list" ]; then
+            cat "$dir/../share/bc/scilib.help.txt" >&2
+            continue
+        fi
+
+        printf '%s\n' "$line"
+
+        # Only wait under a visible prompt: the whole point is keeping the
+        # prompt lined up with bc's answer, so -q (no prompt shown, e.g.
+        # any batch/scripted caller) skips the wait entirely and streams
+        # through at full speed, same as before this fix.
+        if [ "$quiet" -eq 0 ]; then
+            date +%s%N >"$tsfile"
+            wait_for_quiet
+        fi
+        [ -f "$donefile" ] && break
+
+        [ "$status" -ne 0 ] && break
+    done
+}
+
+# Two passes: \b works fine for digit-led numbers (5e9, 5.0e9), but \b never
+# matches immediately before a bare '.' (neither side is a word char), so a
+# leading-dot number like .5e2 needs an explicit "preceded by non-identifier
+# char, or start of line" check instead. The dot-led pass MUST run first:
+# otherwise \b in the digit-led pass matches the dot/digit boundary inside
+# ".5e2" and mangles it into ".(5*10^2)" before the dot-led pass ever sees it.
+#
+# -q is always forced onto the real bc.exe (in addition to anything the
+# caller passed) since sbc owns the startup banner now; bc's own would
+# just duplicate it. Harmless if the caller also passed -q themselves.
+prompt_stdin | sed -u -E \
+    -e 's/(^|[^0-9A-Za-z_.])\.([0-9]+)e([+-]?[0-9]+)\b/\1(.\2*10^\3)/g' \
+    -e 's/\b([0-9]+\.[0-9]+|[0-9]+)e([+-]?[0-9]+)\b/(\1*10^\2)/g' \
+    | "$dir/bc.exe" -l "$dir/../share/bc/scilib.bc" -q "$@" >"$fifo"
+
+wait

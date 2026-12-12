@@ -1,0 +1,4 @@
+.build-venv/
+*.pkg.tar.zst
+.MTREE
+__pycache__/

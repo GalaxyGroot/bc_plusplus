@@ -1,0 +1,33 @@
+gbc - terminal graphing calculator, built on sbc/scilib.bc (see 'sbc -l'
+for the full list of available math functions: tan, asin, log10, fact,
+pi, ...). All expressions below use that same bc/scilib syntax.
+
+PLOTTING
+  y = <expr>        plot y = f(x) over the current view, e.g.:
+                       y = sin(x)
+                       y = x^2 - 3
+                       y = log10(x) + tan(x)
+                     each 'y = ...' ADDS a curve (multiple curves are
+                     drawn together, each in a different color)
+
+VIEW CONTROL (only after at least one curve is plotted)
+  zoom <n>           show x and y each from -n to +n (plus any translate)
+  translate <dx> <dy>  pan the view by dx, dy (cumulative)
+  reset              back to zoom 10, no translation
+  status             show current curves, zoom level, translation
+
+OTHER
+  <expr>             (no 'y =') evaluates once as a plain calculation,
+                     same as typing it into sbc, e.g.: fact(6)
+  clear              remove all plotted curves (keeps zoom/pan)
+  status             show current curves, zoom, translation
+  help / -l / --list   print this text
+  quit / exit        exit gbc
+
+NOTES
+  - v1 only plots explicit y = f(x) curves (not implicit equations like
+    x^2 + y^2 = 1, and not stored named functions yet).
+  - A gap in a curve means bc couldn't evaluate it at that x (e.g. a
+    domain error) - not necessarily a true discontinuity.
+  - Requires a terminal that understands ANSI color (Windows Terminal,
+    PowerShell 7, or Git-Bash all do; very old cmd.exe consoles may not).

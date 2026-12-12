@@ -1,0 +1,7 @@
+#!/bin/sh
+# gbc's REPL/rendering logic lives in gbc.exe (a real console app, works
+# fine from Git-Bash/MSYS since .NET Framework is a Windows OS component,
+# not tied to any particular shell). This is just a thin dispatcher so
+# `gbc` also works as a bare command from POSIX shells, matching `bc`/`sbc`.
+dir=$(cd "$(dirname "$0")" && pwd)
+exec "$dir/gbc.exe" "$@"

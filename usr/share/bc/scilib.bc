@@ -1,0 +1,195 @@
+/* scilib.bc — extra scientific functions for GNU bc
+ * Load together with bc's own math library:
+ *   bc -l scilib.bc
+ * (the sbc / sbc.cmd wrappers in usr/bin do this automatically)
+ */
+
+scale = 20
+pi = 4 * a(1)
+
+/* --- trig extras (s, c, a already built in via -l) --- */
+define t(x) {
+    return s(x) / c(x)
+}
+
+/* friendly aliases, since bc's built-ins use single-letter names (s, c, a).
+ * Every trig/log function below has both its bc-native single-letter name
+ * (s, c, a, l, e) and a spelled-out alias, so "sin(x)" and "s(x)" both
+ * work - whichever one you reach for. */
+define tan(x) {
+    return t(x)
+}
+
+define sin(x) {
+    return s(x)
+}
+
+define cos(x) {
+    return c(x)
+}
+
+define atan2(y, x) {
+    if (x > 0) return a(y/x)
+    if (x < 0 && y >= 0) return a(y/x) + pi
+    if (x < 0 && y < 0) return a(y/x) - pi
+    if (x == 0 && y > 0) return pi/2
+    if (x == 0 && y < 0) return -pi/2
+    return 0
+}
+
+define asin(x) {
+    return atan2(x, sqrt(1 - x*x))
+}
+
+define acos(x) {
+    return pi/2 - asin(x)
+}
+
+/* atan(x)/arctan(x) alias bc's own a(x); arcsin/arccos alias asin/acos
+ * above (both naming styles - "arcsin" vs "asin" - are common) */
+define atan(x) {
+    return a(x)
+}
+
+define arctan(x) {
+    return a(x)
+}
+
+define arcsin(x) {
+    return asin(x)
+}
+
+define arccos(x) {
+    return acos(x)
+}
+
+/* --- angle conversion --- */
+define deg(x) {
+    return x * 180 / pi
+}
+
+define rad(x) {
+    return x * pi / 180
+}
+
+/* --- logs / exponentials (l, e already built in via -l) --- */
+
+/* friendly alias for bc's l(x): "ln" is the standard name for natural log */
+define ln(x) {
+    return l(x)
+}
+
+/* friendly alias for bc's e(x) */
+define exp(x) {
+    return e(x)
+}
+
+define log10(x) {
+    return l(x) / l(10)
+}
+
+define log2(x) {
+    return l(x) / l(2)
+}
+
+define logb(x, b) {
+    return l(x) / l(b)
+}
+
+define exp10(x) {
+    return e(x * l(10))
+}
+
+/* real (non-integer) exponent: x^y for x > 0 */
+define pw(x, y) {
+    return e(y * l(x))
+}
+
+/* friendly alias for pw(x,y), matching pow() in most other languages */
+define pow(x, y) {
+    return pw(x, y)
+}
+
+/* --- combinatorics --- */
+define fact(n) {
+    auto i, r
+    r = 1
+    for (i = 2; i <= n; i++) r *= i
+    return r
+}
+
+define ncr(n, r) {
+    return fact(n) / (fact(r) * fact(n - r))
+}
+
+define npr(n, r) {
+    return fact(n) / fact(n - r)
+}
+
+/* --- general utility --- */
+define abs(x) {
+    if (x < 0) return -x
+    return x
+}
+
+define max(x, y) {
+    if (x > y) return x
+    return y
+}
+
+define min(x, y) {
+    if (x < y) return x
+    return y
+}
+
+define gcd(x, y) {
+    auto os, t
+    os = scale
+    scale = 0
+    while (y != 0) {
+        t = y
+        y = x % y
+        x = t
+    }
+    scale = os
+    return x
+}
+
+define lcm(x, y) {
+    return (x * y) / gcd(x, y)
+}
+
+define floor(x) {
+    auto os, t
+    os = scale
+    scale = 0
+    t = x / 1
+    if (x < 0 && t != x) t -= 1
+    scale = os
+    return t
+}
+
+define ceil(x) {
+    auto os, t
+    os = scale
+    scale = 0
+    t = x / 1
+    if (x > 0 && t != x) t += 1
+    scale = os
+    return t
+}
+
+define round(x, d) {
+    auto os, t, m
+    os = scale
+    m = 10^d
+    scale = 20
+    if (x >= 0) t = x * m + 0.5
+    if (x < 0) t = x * m - 0.5
+    scale = 0
+    t = t / 1
+    scale = d
+    t = t / m
+    scale = os
+    return t
+}

@@ -1,0 +1,51 @@
+sbc - scientific bc, functions from scilib.bc (auto-loaded, no need to
+define these yourself). Plain bc's own -l/--mathlib only loads s, c, a, l,
+e, sqrt with no listing; sbc repurposes -l here to print this instead,
+since sbc always auto-loads the math lib + scilib.bc regardless of flags.
+
+TRIGONOMETRY
+  s(x)              sin(x)                    s(pi/2)          = 1
+  c(x)              cos(x)                    c(0)             = 1
+  t(x)              tan(x)                     tan(pi/4)        = 1
+  a(x)              atan(x)                    a(1)             = pi/4
+  asin(x)           arcsin(x)                  asin(1)          = pi/2
+  acos(x)           arccos(x)                  acos(0)          = pi/2
+  atan2(y,x)        atan2(y,x)                 atan2(1,1)       = pi/4
+
+ANGLE CONVERSION
+  deg(x)            radians -> degrees         deg(pi)          = 180
+  rad(x)            degrees -> radians          rad(180)         = pi
+
+LOGS / EXPONENTS
+  l(x)              ln(x)                      l(1)             = 0
+  e(x)              e^x                        e(1)             = 2.718...
+  log10(x)          log base 10                log10(1000)      = 3
+  log2(x)           log base 2                 log2(8)          = 3
+  logb(x,b)         log base b                 logb(8,2)        = 3
+  exp10(x)          10^x                       exp10(3)         = 1000
+  pw(x,y)           x^y, real y                pw(2,0.5)        = 1.414...
+  sqrt(x)           square root (bc builtin)   sqrt(2)          = 1.414...
+
+COMBINATORICS
+  fact(n)           n!                         fact(5)          = 120
+  ncr(n,r)          n choose r                 ncr(5,2)         = 10
+  npr(n,r)          n permute r                npr(5,2)         = 20
+
+UTILITY
+  abs(x)                                       abs(-7)          = 7
+  max(x,y) / min(x,y)                          max(3,9)         = 9
+  gcd(x,y) / lcm(x,y)                          gcd(48,18)       = 6
+  floor(x) / ceil(x)                           floor(-2.3)      = -3
+  round(x,d)        round to d decimals        round(3.14159,2) = 3.14
+
+CONSTANTS
+  pi                                           pi               = 3.14159...
+
+NUMBER ENTRY (sbc only - plain bc.exe doesn't understand this)
+  1e9, 6.022e23, .5e-3, 1.5e-3   scientific notation, rewritten to x*10^y
+                                  before bc parses it (lowercase e only)
+
+USAGE
+  sbc                    start interactive scientific calculator
+  echo 'fact(6)' | sbc -q   evaluate one expression, no startup banner
+  sbc -l   (or --list)      print this list

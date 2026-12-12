@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>bc++ architecture: bc / dc / sbc / gbc</title>
+<meta name="claude:search" content="Architecture diagram of a Windows package that bundles GNU bc and dc with two custom layers, sbc (scientific calculator launcher) and gbc (terminal graphing calculator). Shows which program launches which, what data flows between them, and which files each reads. Inline SVG block diagram with a short explanation below; similar to a component or process diagram.">
+<style>
+  :root { color-scheme: light dark; --accent:#2f6fe0; --muted:#6b7280; }
+  body { font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif; max-width:1000px; margin:0 auto; padding:28px 20px 60px; }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  p.sub { color:var(--muted); margin:0 0 20px; }
+  figure { margin:0; }
+  svg { width:100%; height:auto; display:block; }
+  figcaption { color:var(--muted); font-size:.9rem; margin-top:8px; }
+  .acc { color:var(--accent); }
+  @media (prefers-color-scheme:dark){ :root{ --accent:#7aa7ff; --muted:#9ca3af; } }
+  table { border-collapse:collapse; width:100%; margin-top:8px; font-size:.93rem; }
+  th,td { text-align:left; padding:6px 10px; border-bottom:1px solid color-mix(in srgb,currentColor 18%,transparent); vertical-align:top; }
+  h2 { font-size:1.1rem; margin-top:32px; }
+  code { font:.9em ui-monospace,Consolas,monospace; }
+</style>
+</head>
+<body>
+<h1>bc++ — how bc / dc / sbc / gbc fit together</h1>
+<p class="sub">Package <code>bc-plus-plus</code>: two stock GNU tools plus two custom layers stacked on bc.</p>
+
+<figure>
+<svg viewBox="0 0 960 520" role="img" aria-label="gbc launches sbc, sbc launches bc, bc loads scilib.bc; dc is a separate stock tool with no wrapper" font-family="system-ui,Segoe UI,sans-serif" font-size="12">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="currentColor"/>
+    </marker>
+  </defs>
+
+  <!-- User -->
+  <rect x="20" y="200" width="120" height="80" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <text x="80" y="236" text-anchor="middle" font-weight="600" font-size="13">You</text>
+  <text x="80" y="254" text-anchor="middle">cmd / PowerShell</text>
+  <text x="80" y="268" text-anchor="middle">Git-Bash</text>
+
+  <!-- gbc -->
+  <rect x="250" y="200" width="150" height="80" rx="8" fill="var(--accent)" fill-opacity=".14" stroke="var(--accent)" stroke-width="1.8"/>
+  <text x="325" y="228" text-anchor="middle" font-weight="700" font-size="14" fill="var(--accent)">gbc.exe</text>
+  <text x="325" y="246" text-anchor="middle">graphing REPL</text>
+  <text x="325" y="262" text-anchor="middle">zoom · translate · plot</text>
+
+  <!-- sbc -->
+  <rect x="510" y="200" width="150" height="80" rx="8" fill="var(--accent)" fill-opacity=".14" stroke="var(--accent)" stroke-width="1.8"/>
+  <text x="585" y="228" text-anchor="middle" font-weight="700" font-size="14" fill="var(--accent)">sbc.exe</text>
+  <text x="585" y="246" text-anchor="middle">launcher + input filter</text>
+  <text x="585" y="262" text-anchor="middle">banner · prompt · 1e9 fix</text>
+
+  <!-- bc -->
+  <rect x="770" y="200" width="150" height="80" rx="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+  <text x="845" y="228" text-anchor="middle" font-weight="700" font-size="14">bc.exe</text>
+  <text x="845" y="246" text-anchor="middle">GNU bc 1.08.2 (stock)</text>
+  <text x="845" y="262" text-anchor="middle">infix language, -l mathlib</text>
+
+  <!-- dc -->
+  <rect x="770" y="385" width="150" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+  <text x="845" y="413" text-anchor="middle" font-weight="700" font-size="14">dc.exe</text>
+  <text x="845" y="431" text-anchor="middle">GNU dc (stock)</text>
+  <text x="845" y="445" text-anchor="middle">RPN stack calculator</text>
+
+  <!-- files -->
+  <rect x="770" y="40" width="150" height="56" rx="6" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+  <text x="845" y="64" text-anchor="middle" font-weight="600">scilib.bc</text>
+  <text x="845" y="80" text-anchor="middle">tan, asin, log10, fact…</text>
+
+  <rect x="250" y="335" width="150" height="46" rx="6" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+  <text x="325" y="363" text-anchor="middle">gbc.help.txt</text>
+
+  <rect x="510" y="335" width="150" height="46" rx="6" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+  <text x="585" y="363" text-anchor="middle">scilib.help.txt</text>
+
+  <rect x="510" y="470" width="410" height="34" rx="6" fill="none" stroke="currentColor" stroke-dasharray="5 4"/>
+  <text x="715" y="491" text-anchor="middle">man1/bc.1.gz · dc.1.gz · info/bc.info.gz · dc.info.gz</text>
+
+  <!-- You -> gbc -->
+  <line x1="140" y1="240" x2="248" y2="240" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="194" y="232" text-anchor="middle">gbc&gt;</text>
+
+  <!-- You -> sbc (bypass over top) -->
+  <polyline points="80,200 80,130 585,130 585,198" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="330" y="122" text-anchor="middle">sbc&gt;  (interactive, direct)</text>
+
+  <!-- You -> dc (bypass under) -->
+  <polyline points="80,280 80,420 768,420" fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="430" y="412" text-anchor="middle">dc  (no wrapper, no scilib, no 1e9 rewrite)</text>
+
+  <!-- gbc <-> sbc -->
+  <line x1="400" y1="225" x2="508" y2="225" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="454" y="206" text-anchor="middle">sbc -q</text>
+  <text x="454" y="219" text-anchor="middle" font-size="11">script on stdin</text>
+  <line x1="508" y1="255" x2="402" y2="255" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="454" y="273" text-anchor="middle" font-size="11">values + “|” marks</text>
+
+  <!-- sbc <-> bc -->
+  <line x1="660" y1="225" x2="768" y2="225" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="714" y="206" text-anchor="middle" font-size="11">line, 1e9 →</text>
+  <text x="714" y="219" text-anchor="middle" font-size="11">(1*10^9)</text>
+  <line x1="768" y1="255" x2="662" y2="255" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="714" y="273" text-anchor="middle" font-size="11">answers</text>
+
+  <!-- scilib -> bc -->
+  <line x1="845" y1="96" x2="845" y2="198" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+  <text x="855" y="152">bc -l scilib.bc</text>
+
+  <!-- help files -->
+  <line x1="325" y1="281" x2="325" y2="333" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+  <text x="333" y="312" font-size="11">help / -l</text>
+  <line x1="585" y1="281" x2="585" y2="333" stroke="currentColor" stroke-dasharray="4 3" marker-end="url(#ar)"/>
+  <text x="593" y="312" font-size="11">help / -l</text>
+
+  <!-- legend -->
+  <rect x="20" y="468" width="16" height="12" rx="3" fill="var(--accent)" fill-opacity=".14" stroke="var(--accent)" stroke-width="1.5"/>
+  <text x="44" y="478">custom (added locally)</text>
+  <rect x="20" y="488" width="16" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <text x="44" y="498">stock GNU build</text>
+  <rect x="190" y="468" width="16" height="12" rx="3" fill="none" stroke="currentColor" stroke-dasharray="3 2"/>
+  <text x="214" y="478">data / doc file</text>
+</svg>
+<figcaption>gbc drives sbc, sbc drives bc, and bc loads scilib.bc. dc sits beside the stack and nothing else touches it.</figcaption>
+</figure>
+
+<h2>Layers</h2>
+<table>
+  <tr><th>Program</th><th>Role</th><th>Talks to</th></tr>
+  <tr><td><code>bc.exe</code></td><td>The only evaluator. Infix language, arbitrary precision. <code>-l</code> adds <code>s c a l e j</code>.</td><td>stdin/stdout only</td></tr>
+  <tr><td><code>dc.exe</code></td><td>Stock RPN calculator. Independent of everything else here.</td><td>nothing in this stack</td></tr>
+  <tr><td><code>sbc.exe</code></td><td>Starts <code>bc.exe -q -l scilib.bc</code>, rewrites <code>1e9</code> to <code>(1*10^9)</code>, prints banner and <code>sbc&gt;</code> prompt, waits ~80 ms for bc's answer before re-prompting (skipped under <code>-q</code>).</td><td>bc.exe, scilib.help.txt</td></tr>
+  <tr><td><code>gbc.exe</code></td><td>Keeps curves, zoom and offset. On each redraw writes one batch script (61+ samples per curve, each followed by a <code>|</code> marker) to <code>sbc.exe -q</code>, parses the numbers, draws the ANSI grid. Anything that isn't a gbc command runs once in a fresh sbc.</td><td>sbc.exe, gbc.help.txt</td></tr>
+</table>
+
+<h2>Notes</h2>
+<ul>
+  <li>The extension-less <code>sbc</code> and <code>gbc</code> in <code>usr/bin</code> are POSIX sh equivalents of the .exe launchers for Git-Bash/MSYS.</li>
+  <li>Because gbc starts a fresh sbc for each redraw or one-off line, variables and functions you define do not persist between gbc inputs.</li>
+  <li>gbc depends on <code>sbc -q</code> printing nothing but values; a banner or prompt in quiet mode would be parsed as data.</li>
+</ul>
+</body>
+</html>
