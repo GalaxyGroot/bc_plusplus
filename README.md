@@ -13,14 +13,12 @@ scientific-calculator layer (`sbc`) and a terminal graphing calculator
 .BUILDINFO, .PKGINFO, .MTREE   - MSYS2 pacman package metadata. .PKGINFO's
                                   pkgver is deliberately bumped to 1.09.0-1
                                   to identify this as the custom package
-                                  (not upstream bc 1.09.0 鈥?no such release
+                                  (not upstream bc 1.09.0 — no such release
                                   exists; the bc/dc binaries themselves are
-                                  still literally 1.08.2, unchanged 鈥?see
-                                  below). .MTREE on disk right now still
-                                  reflects the pre-bump .PKGINFO; run
-                                  build-pkg.ps1 to regenerate it against
-                                  current file contents before treating it
-                                  as authoritative again.
+                                  still literally 1.08.2, unchanged — see
+                                  below). .MTREE is not stored in git: it
+                                  is regenerated from the current file
+                                  contents on every build.
 usr/bin/bc.exe                 - GNU bc (unmodified, from MSYS2 CI build)
 usr/bin/dc.exe                 - GNU dc (unmodified, from MSYS2 CI build)
 usr/bin/sbc.exe                - scientific bc launcher (native exe, custom)
@@ -34,34 +32,32 @@ usr/share/info/*.info.gz       - original bc/dc info docs
 usr/share/man/man1/*.1.gz      - original bc/dc man pages
 src/sbc.cs                     - source for sbc.exe (custom)
 src/gbc.cs                     - source for gbc.exe (custom)
-build-pkg.ps1                  - builds <pkgname>-<pkgver>-<arch>.pkg.tar.zst
-scripts/build_pkg.py           - the actual packaging logic build-pkg.ps1 runs
-.build-venv/                   - uv-managed venv build-pkg.ps1 creates on first
-                                  run (has zstandard installed); not part of
-                                  the package payload, safe to delete/rebuild
+scripts/build_pkg.py           - builds <pkgname>-<pkgver>-<arch>.pkg.tar.zst
+.github/workflows/build-pkg.yml - CI: compiles sbc/gbc, runs build_pkg.py
+doc/                           - plain-text bc/dc manuals, architecture diagram
 ```
 
 `bc.exe`/`dc.exe` and the docs are untouched upstream MSYS2 build output.
-`.PKGINFO` is the one exception 鈥?its `pkgver` line was deliberately
+`.PKGINFO` is the one exception — its `pkgver` line was deliberately
 edited (see above); everything else in it is original. Everything under
 "custom" above was added locally and is NOT covered by `.MTREE`/pacman
-signing. Re-run `build-pkg.ps1` to get a `.MTREE` that actually matches
-current file contents (it regenerates it as part of building the
-`.pkg.tar.zst` 鈥?see "Packaging" below).
+signing. Building the package regenerates a `.MTREE` that matches
+current file contents (as part of building the
+`.pkg.tar.zst` — see "Packaging" below).
 
 ## `bc` / `dc` (the base package)
 
 `bc.exe` is GNU bc 1.08.2, an arbitrary-precision calculator language;
 `dc.exe` is GNU dc, its stack-based ("reverse Polish") companion desk
 calculator. Both are unmodified MSYS2 CI build output (see "What's in
-here" above) 鈥?this package's only original content is the `sbc`/`gbc`
+here" above) — this package's only original content is the `sbc`/`gbc`
 layers on top.
 
 From `.PKGINFO`: license GPL, upstream <https://www.gnu.org/software/bc>,
 depends on `libreadline` and `ncurses` (see "Runtime dependency" below),
 built 2025-05-27 by MSYS2's CI (`msys2/msys2-autobuild`).
 
-Plain `bc.exe` on its own is the base language only 鈥?no math library, no
+Plain `bc.exe` on its own is the base language only — no math library, no
 scientific notation, `scale` (decimal places) defaults to `0`:
 
 ```
@@ -79,7 +75,7 @@ quit
 ```
 
 `bc.exe -l` additionally loads bc's own built-in math library (`s`, `c`,
-`a`, `l`, `e`, `j`, `scale=20`) 鈥?see "What does `bc -l` mean?" context
+`a`, `l`, `e`, `j`, `scale=20`) — see "What does `bc -l` mean?" context
 in `sbc`'s section below for why `sbc` exists on top of that. Full
 reference docs ship with the package as compressed man/info pages:
 `usr/share/man/man1/bc.1.gz`, `dc.1.gz` and `usr/share/info/bc.info.gz`,
@@ -103,21 +99,21 @@ Stock `bc -l` only gives you `s()`, `c()`, `a()`, `l()`, `e()`, `sqrt()`, and
 integer `^`. `sbc` loads `scilib.bc` on top, which adds:
 
 - `tan(x)`, `asin(x)`, `acos(x)`, `atan2(y,x)`
-- `deg(x)`, `rad(x)` 鈥?degree/radian conversion
+- `deg(x)`, `rad(x)` — degree/radian conversion
 - `log10(x)`, `log2(x)`, `logb(x,b)`, `exp10(x)`
-- `pw(x,y)` 鈥?real (non-integer) exponent, e.g. `pw(2,0.5)` = sqrt(2)
+- `pw(x,y)` — real (non-integer) exponent, e.g. `pw(2,0.5)` = sqrt(2)
 - `fact(n)`, `ncr(n,r)`, `npr(n,r)`
 - `abs`, `max`, `min`, `gcd`, `lcm`, `floor`, `ceil`, `round(x,d)`
 - `pi` predefined
 
 Spelled-out aliases for bc's single-letter built-ins, since `s`/`c`/`a`/
 `l`/`e` aren't obvious names to reach for: `sin(x)`, `cos(x)` (bc has no
-native `sin`/`cos` at all 鈥?only `s`/`c` 鈥?so these didn't exist before
+native `sin`/`cos` at all — only `s`/`c` — so these didn't exist before
 and calling `sin(x)` was a runtime error, "Function sin not defined");
 `atan(x)`/`arctan(x)` and `arcsin(x)`/`arccos(x)` (both alongside `asin`/
 `acos`, since both naming styles are common); `ln(x)` for natural log;
 `exp(x)` for `e(x)`; `pow(x,y)` for `pw(x,y)`. Every alias just calls
-straight through to the underlying function 鈥?same precision, same
+straight through to the underlying function — same precision, same
 behavior, purely a naming convenience.
 
 `sbc.exe` / `sbc` are launchers roughly equivalent to:
@@ -133,7 +129,7 @@ shells. Both resolve `bc.exe` and `scilib.bc` relative to their own location,
 so the whole `usr/` tree can be moved as a unit.
 
 Both launchers also rewrite `1e9`-style scientific notation into
-`(1*10^9)` before bc sees it 鈥?see the next section.
+`(1*10^9)` before bc sees it — see the next section.
 
 ### Startup header and prompt
 
@@ -150,22 +146,22 @@ sbc> 1e9
 sbc> quit
 ```
 
-Both are printed by `sbc` itself, not by `bc.exe` 鈥?plain `bc.exe`/`dc.exe`
+Both are printed by `sbc` itself, not by `bc.exe` — plain `bc.exe`/`dc.exe`
 are untouched and keep whatever banner/prompt (or none) they'd normally
 show. `-q`/`--quiet` suppresses both, same meaning as vanilla bc's own
 `-q`. That suppression is load-bearing, not cosmetic: both launchers now
 always force `-q` onto the underlying `bc.exe` call too (regardless of
 what the caller passed), since `sbc` owns the banner/prompt now and a
 duplicate from bc itself would be redundant. Anything that pipes into
-`sbc`/`sbc.exe` for scripted output 鈥?including `gbc`, which drives
-`sbc.exe -q` internally to sample plot points 鈥?depends on `-q` producing
+`sbc`/`sbc.exe` for scripted output — including `gbc`, which drives
+`sbc.exe -q` internally to sample plot points — depends on `-q` producing
 completely clean stdout, with no banner or prompt text mixed into the
 values being parsed. If you ever change the default (e.g. making the
 banner/prompt unconditional), `gbc`'s sampler will break silently by
 picking up that text as if it were a bc value.
 
 Typing `help` (or `-l`/`--list`) **during a session** prints the function
-list and keeps the session going 鈥?it doesn't exit, matching `gbc`, where
+list and keeps the session going — it doesn't exit, matching `gbc`, where
 `help` works mid-session too. This is separate from `sbc -l` as a
 command-line flag (which still exits immediately after printing, for
 `sbc -l | less`-style one-shot use from the shell).
@@ -175,14 +171,14 @@ shell script.** The first version of this feature had a real bug, not
 just a cosmetic one: `sbc` forwarded input to bc but never waited for
 bc's response before printing the next prompt, so prompts could visibly
 race ahead of answers (`sbc> sbc> 4` instead of `sbc> 2+2` / `4` /
-`sbc> `) 鈥?confirmed this happened even at realistic interactive typing
+`sbc> `) — confirmed this happened even at realistic interactive typing
 speed, not just under piped/scripted input.
 
 - **`sbc.exe`** redirects bc's stdout too (previously only stdin was
   redirected), relays it to the console line-by-line from a background
   thread, and the main loop waits for a short quiet period (80ms, capped
   at 1500ms) after forwarding each line before printing the next prompt.
-  **Gated on `!quiet`** 鈥?`-q` skips the wait entirely and streams through
+  **Gated on `!quiet`** — `-q` skips the wait entirely and streams through
   at full speed.
 - **`sbc` (the POSIX shell script)** does the shell equivalent: bc.exe's
   stdout is redirected into a `mkfifo` fifo, a backgrounded reader loop
@@ -192,13 +188,13 @@ speed, not just under piped/scripted input.
   line, before printing the next prompt. Also gated on `!quiet`.
 
 **Regression this gate fixed:** the first pass at `sbc.exe`'s fix forgot
-the `!quiet` gate entirely 鈥?the wait ran after *every* line regardless of
+the `!quiet` gate entirely — the wait ran after *every* line regardless of
 `-q`. Invisible in isolated testing (a couple of quick manual `-q` checks
 looked fine), but `gbc` drives `sbc.exe -q` with ~180+ script lines per
-redraw (61 columns 脳 3 lines/point), so every redraw was serialized at
+redraw (61 columns × 3 lines/point), so every redraw was serialized at
 ~80ms/line: a single-curve plot took several seconds instead of instant.
 Caught from a user-reported "gbc is slow" symptom, not from the launcher
-tests themselves 鈥?worth remembering that a quiet-mode regression in
+tests themselves — worth remembering that a quiet-mode regression in
 `sbc` shows up as a *performance* bug in `gbc`, not a correctness one, so
 it won't fail a normal correctness check. Fixed by wrapping the wait in
 `if (!quiet)`; verified a single-curve plot back to ~0.24s and a
@@ -214,18 +210,18 @@ two-curve plot to the same, both rendering correctly.
 - Verified on both: realistic typing pacing, worst-case zero-delay piped
   input, `help` mid-session, and (shell version specifically) that
   temp directories (`mkfifo`/timestamp/done files) get cleaned up via an
-  `EXIT INT TERM` trap 鈥?no leftovers after repeated runs.
+  `EXIT INT TERM` trap — no leftovers after repeated runs.
 
 ### Listing functions: `sbc -l`
 
-`bc -l` means "load the predefined math routines" (`--mathlib`) 鈥?it does
+`bc -l` means "load the predefined math routines" (`--mathlib`) — it does
 **not** print a function list; plain `bc --help` confirms there's no listing
 flag in this bc at all. `sbc -l` (and `sbc --list`) is a deliberate
 divergence from that: since `sbc` already auto-loads the math lib +
 `scilib.bc` unconditionally on every run, bc's original meaning of `-l` is
 never actually needed as a flag here, so `sbc` repurposes it to print
-`usr/share/bc/scilib.help.txt` 鈥?every scilib.bc function with a worked
-example 鈥?and exit, without starting bc at all. Typing `help` (or `-l`)
+`usr/share/bc/scilib.help.txt` — every scilib.bc function with a worked
+example — and exit, without starting bc at all. Typing `help` (or `-l`)
 mid-session prints the same file but keeps the session open instead (see
 "Startup header and prompt" above). Keep that file in sync with
 `scilib.bc` when functions are added, renamed, or removed.
@@ -235,7 +231,7 @@ mid-session prints the same file but keeps the session open instead (see
 bc's grammar has no scientific notation at all: `1e9` tokenizes as the
 number `1` followed by the identifier `e9`, which is a syntax error (not
 `10^9`). Neither `bc.exe` itself nor `scilib.bc` was changed to work around
-this 鈥?instead, both `sbc` and `sbc.exe` sit in front of bc as an input
+this — instead, both `sbc` and `sbc.exe` sit in front of bc as an input
 filter and rewrite matching numbers before bc ever parses them.
 
 - Only **lowercase** `e` is rewritten. Uppercase `E` is left alone on
@@ -248,15 +244,15 @@ filter and rewrite matching numbers before bc ever parses them.
   `5.0e9`).
 - **Trade-off:** to filter live keystrokes, `sbc.exe` redirects bc's stdin
   through itself line-by-line instead of letting bc read the console
-  directly 鈥?bc's own GNU readline session is no longer attached to the
+  directly — bc's own GNU readline session is no longer attached to the
   real console, so `sbc` loses bc's built-in Ctrl+R reverse-search and
   Emacs-style kill-ring editing. In practice this is milder than it sounds:
   `sbc.exe` itself still reads via .NET's `Console.In`, and on Windows that
   goes through the same console-host line editor `cmd.exe` uses (so
-  backspace, Left/Right, and Up/Down history recall all still work) 鈥?you
+  backspace, Left/Right, and Up/Down history recall all still work) — you
   just don't get bc/readline's extra Emacs bindings on top. `sbc` (the sh
   script) has the same trade-off, via a `sed` filter piped into bc.
-- `bc.exe`/`dc.exe` themselves are untouched 鈥?running them directly still
+- `bc.exe`/`dc.exe` themselves are untouched — running them directly still
   gets full native readline, but without `1e9` support.
 
 Two regex gotchas hit while building this filter, worth knowing before
@@ -278,9 +274,9 @@ touching it again:
   `Console.Out.Write` against the default console output encoding; an
   em-dash or other non-ASCII punctuation renders as mojibake (`??`) in
   `cmd.exe`/PowerShell even though the file itself is valid UTF-8. Use `-`
-  instead of `鈥擿, `...` instead of `鈥, etc.
+  instead of `—`, `...` instead of `…`, etc.
 
-## `gbc` 鈥?terminal graphing calculator
+## `gbc` — terminal graphing calculator
 
 `gbc` plots `y = <expr>` as an ASCII/ANSI graph in the terminal, using the
 same bc/scilib syntax `sbc` already understands (`tan(x)`, `log10(x)`,
@@ -299,16 +295,16 @@ gbc> quit
 Commands: `y = <expr>` (add a curve), `zoom <n>`, `translate <dx> <dy>`,
 `reset`, `status`, `clear`, a bare expression (routed to `sbc` for a
 one-off eval), `help`/`-l`/`--list`, `quit`/`exit`. v1 only plots explicit
-`y = f(x)` 鈥?no implicit equations, no stored named functions yet (see
+`y = f(x)` — no implicit equations, no stored named functions yet (see
 `GBC_PLAN.md`'s "Possible future work").
 
-**`gbc.exe` does not talk to `bc.exe` directly 鈥?it drives `sbc.exe`**,
+**`gbc.exe` does not talk to `bc.exe` directly — it drives `sbc.exe`**,
 the same way you would by hand: for each redraw, it spawns `sbc.exe -q`
 with stdin/stdout redirected, feeds it a generated batch script, and
 parses the results back out. This reuses `sbc.exe`'s existing
 `-l scilib.bc` loading and its `1e9` filter instead of re-deriving them.
 `usr/bin/gbc` is a one-line POSIX shim (`exec "$dir/gbc.exe" "$@"`) so
-`gbc` works as a bare command from Git-Bash/MSYS too 鈥?unlike `sbc`,
+`gbc` works as a bare command from Git-Bash/MSYS too — unlike `sbc`,
 `gbc.exe` didn't need an independent shell implementation, since its
 evaluation already goes through a subprocess rather than filtering live
 keystrokes, and `gbc.exe` (a .NET console app) runs identically from any
@@ -318,7 +314,7 @@ shell on Windows.
 
 Naively you'd sample with a bc `for` loop. That's broken: a runtime error
 partway through *any* bc statement (e.g. `1/0` at one sample) unwinds the
-whole current statement, including an enclosing loop 鈥?one bad sample
+whole current statement, including an enclosing loop — one bad sample
 would silently truncate every point after it. Instead, `Redraw()` in
 `src/gbc.cs` emits each sampled point as three independent top-level
 lines:
@@ -329,30 +325,30 @@ sin(x)
 print "|\n"
 ```
 
-- `x=<literal>` 鈥?a plain assignment, can't error.
-- the bare expression 鈥?auto-prints its value with a trailing newline on
+- `x=<literal>` — a plain assignment, can't error.
+- the bare expression — auto-prints its value with a trailing newline on
   success; prints **nothing** on a runtime error, and execution resumes
   at the next line (bc's error recovery is per top-level statement).
-- `print "|\n"` 鈥?an unconditional marker, so the parser can tell "zero
+- `print "|\n"` — an unconditional marker, so the parser can tell "zero
   output lines for this point" (error/gap) from "one output line" (value)
   purely by counting lines between markers.
 
 **The gotcha that actually broke this while building it:** a bare
 `"|\n"` statement (no `print` keyword) does not interpret `\n` as a
-newline in bc 鈥?it prints the two literal characters backslash-n. Only
+newline in bc — it prints the two literal characters backslash-n. Only
 GNU bc's `print` statement interprets backslash escapes. Using a bare
 string here made every marker run onto the same physical line as the
 next point's output, corrupting every downstream parse. Use
 `print "|\n"`, not `"|\n"` alone, for any future marker-style output.
 
 A sample point that errors (or evaluates to something outside the current
-y-range) shows as a **gap** in the curve, not an asymptote line 鈥?e.g.
+y-range) shows as a **gap** in the curve, not an asymptote line — e.g.
 `y = 1/x` renders as two branches with a clean break at `x=0`.
 
 ### Aspect ratio (attempted fix, reverted)
 
 `y = x` renders as flattened, staircase-like horizontal steps instead of
-a clean diagonal 鈥?not a math error (every sampled point genuinely
+a clean diagonal — not a math error (every sampled point genuinely
 satisfies y=x), a rendering one. `Redraw()` samples x and y over the same
 numeric range and maps them onto `cols` columns / `rows` rows via
 `GetGridSize()`, but cols and rows aren't equal, and monospace terminal
@@ -360,7 +356,7 @@ character cells are themselves not square (typically taller than wide).
 Neither is corrected for, so a mathematically 45-degree line renders
 visibly shallower than 45 degrees.
 
-**An attempted fix was tried and reverted** 鈥?worth recording so it isn't
+**An attempted fix was tried and reverted** — worth recording so it isn't
 tried again the same way. It derived the y half-range from the x
 half-range (`highVal`) using an assumed character aspect ratio:
 
@@ -375,7 +371,7 @@ terminal's actual dimensions) but made real-terminal rendering visibly
 assumed `CharAspect = 2.0` doesn't hold for whatever terminal/font it was
 tested in, and/or real terminal `cols`/`rows` proportions differ enough
 from the 61x21 fallback that the correction over- or under-compensates.
-Reverted back to equal numeric x/y range (`ymin/ymax = 鈭揾ighVal + dy`,
+Reverted back to equal numeric x/y range (`ymin/ymax = ∓highVal + dy`,
 same as `xmin/xmax`) rather than ship a "fix" that wasn't actually
 validated against a real terminal before landing.
 
@@ -384,13 +380,14 @@ through piped/non-interactive testing alone, since that's exactly the
 code path that bypasses real `Console.WindowWidth`/`WindowHeight`
 detection. Any future attempt needs to be checked in an actual terminal
 window, with the real detected `cols`/`rows` logged or printed, before
-being declared fixed 鈥?the same way the timing/prompt-sync fixes earlier
+being declared fixed — the same way the timing/prompt-sync fixes earlier
 in this document were checked against realistic conditions, not just the
 easiest-to-automate ones.
 
 ### Rebuilding `gbc.exe`
 
-Same toolchain and caveat as `sbc.exe` (see "Rebuilding sbc.exe" above 鈥?run this from `cmd.exe`/PowerShell, not Git-Bash):
+Same toolchain and caveat as `sbc.exe` (see "Rebuilding sbc.exe" above —
+run this from `cmd.exe`/PowerShell, not Git-Bash):
 
 ```
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:exe /out:usr\bin\gbc.exe src\gbc.cs
@@ -417,10 +414,10 @@ zoom abc, y=, translate oops                  clean usage messages, no crash
 ```
 
 **Timing, not just correctness:** a single-curve redraw should take well
-under a second (~0.2-0.3s observed) 鈥?`time (printf 'y = x\nquit\n' |
+under a second (~0.2-0.3s observed) — `time (printf 'y = x\nquit\n' |
 gbc.exe)`. If it takes several seconds instead, suspect `sbc.exe -q` has
 regressed and stopped skipping its interactive quiescence-wait (see
-"Startup header and prompt" above) 鈥?that's a `gbc`-visible *performance*
+"Startup header and prompt" above) — that's a `gbc`-visible *performance*
 symptom of an `sbc`-side bug, not something `gbc`'s own correctness checks
 would catch on their own.
 
@@ -433,7 +430,7 @@ needs these DLLs discoverable on `PATH`:
 - `msys-readline8.dll`
 - `msys-ncursesw6.dll`
 
-They are **not bundled** in this package (that's normal 鈥?MSYS2 ships them
+They are **not bundled** in this package (that's normal — MSYS2 ships them
 in separate `msys2-runtime`/`libreadline`/`ncurses` packages). On this
 machine there's no standalone MSYS2 install; Git for Windows' `usr\bin`
 happens to carry compatible copies, so in practice `bc`/`sbc` only work if
@@ -455,7 +452,7 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /target:exe /out
 
 Run that from `cmd.exe` or PowerShell. If you run it from Git-Bash/MSYS,
 the shell mangles `/nologo` and `/out:...` into fake paths (MSYS's automatic
-`/` -> Windows-path conversion) 鈥?either call it via `cmd //c "..."`-style
+`/` -> Windows-path conversion) — either call it via `cmd //c "..."`-style
 escaping, or just use a native Windows shell for this one command.
 
 `src/sbc.cs` is a small wrapper: it locates `bc.exe` and `scilib.bc` next to
@@ -465,7 +462,7 @@ straight to the console), but stdin is redirected: `sbc.exe` reads each
 console line itself, rewrites any `1e9`-style scientific notation
 (see above), and forwards the result into bc's piped stdin. Exit code is
 bc's own. Edit `src/sbc.cs` and re-run the command above to rebuild
-`usr/bin/sbc.exe` after any change 鈥?and remember to set
+`usr/bin/sbc.exe` after any change — and remember to set
 `p.StandardInput.NewLine = "\n"` if you touch the write loop, since the
 .NET default is `\r\n` and bc treats a bare `\r` as an illegal character.
 
@@ -485,7 +482,7 @@ bc gotchas worth remembering if you extend this file:
 - **`^` only accepts integer exponents.** For real exponents use
   `pw(x,y) = e(y*l(x))` (already defined).
 - Division by zero on domain edges is easy to hit (e.g. naive
-  `asin(x) = a(x/sqrt(1-x*x))` blows up at `x = 卤1`). Prefer formulations
+  `asin(x) = a(x/sqrt(1-x*x))` blows up at `x = ±1`). Prefer formulations
   that route through `atan2`, which already handles the axis cases.
 
 After editing, sanity-check with:
@@ -516,7 +513,7 @@ floor(-2.3)    = -3
 ceil(-2.3)     = -2
 ```
 
-Alias regressions to watch for (each pair must match exactly, not just approximately 鈥?they're the same function, so `sin(1)` and `s(1)` should return identical digits):
+Alias regressions to watch for (each pair must match exactly, not just approximately — they're the same function, so `sin(1)` and `s(1)` should return identical digits):
 
 ```
 sin(1) == s(1)         cos(1) == c(1)         tan(pi/4) == t(pi/4)
@@ -526,7 +523,7 @@ ln(2) == l(2)          exp(1) == e(1)
 pow(2,10) == pw(2,10)
 gbc: y = sin(x)        renders a sine wave, not a blank plot (this was
                         the actual bug that prompted adding these aliases
-                        鈥?sin/cos didn't exist at all before, so a curve
+                        — sin/cos didn't exist at all before, so a curve
                         using them silently rendered as all-gaps)
 ```
 
@@ -536,7 +533,7 @@ Scientific-notation filter regressions to watch for (run through `sbc`/`sbc.exe`
 1e9            = 1000000000
 6.022e23       = 602200000000000000000000.000
 1.5e-3         = .00150000000000000000
-.5e2           = 50.0            (leading-dot case 鈥?the one that broke twice)
+.5e2           = 50.0            (leading-dot case — the one that broke twice)
 abc123e5=7 ; abc123e5   = 7      (identifier containing digit+e must NOT be rewritten)
 ```
 
@@ -563,48 +560,32 @@ gbc, y = x     (any plot)    still renders correctly - proves sbc.exe -q
 
 ## Packaging
 
-`build-pkg.ps1` builds `<pkgname>-<pkgver>-<arch>.pkg.tar.zst` from the
-current contents of this directory (reads `pkgname`/`pkgver`/`arch`
-straight from `.PKGINFO`, so it'll pick up the `1.09.0-1` bump above
-automatically 鈥?the output filename becomes
-`bc-plus-plus-1.09.0-1-x86_64.pkg.tar.zst`).
+`scripts/build_pkg.py` builds `<pkgname>-<pkgver>-<arch>.pkg.tar.zst` from
+the current contents of this directory. It reads `pkgname`/`pkgver`/`arch`
+straight from `.PKGINFO`, so the output is
+`bc-plus-plus-1.09.0-1-x86_64.pkg.tar.zst`.
+
+**In CI:** `.github/workflows/build-pkg.yml` runs on every push to `main`,
+recompiles `sbc.exe`/`gbc.exe` from `src/*.cs` with `csc.exe`, runs the
+script, and uploads the package as the `bc-plus-plus-pkg` artifact (and
+attaches it to a GitHub Release on `v*` tags).
+
+**Locally:**
 
 ```
-powershell -ExecutionPolicy Bypass -File build-pkg.ps1
+pip install zstandard
+python scripts/build_pkg.py
 ```
 
-What it does:
+The script:
 
-1. Creates a `uv`-managed venv at `.build-venv` (if it doesn't already
-   exist) and installs the `zstandard` Python package into it 鈥?no
-   system-wide install. This exists because neither a standalone `zstd`
-   binary nor the installed 7-Zip (21.07, vanilla 鈥?confirmed via `7z i`,
-   no zstd codec listed) can produce real zstd output on this machine.
-2. Runs `scripts/build_pkg.py` through that venv's Python, which:
-   - **Regenerates `.MTREE`** from the actual current file contents
-     (`.PKGINFO`, `.BUILDINFO`, everything under `usr/`) 鈥?this is what
-     makes the shipped `.MTREE` accurate for the `sbc`/`gbc` additions
-     and the `.PKGINFO` version bump, not just the original bc/dc files
-     the extracted package started with.
-   - Builds an uncompressed tar (GNU format, matching real `makepkg`
-     output) of that same payload 鈥?`.PKGINFO`, `.BUILDINFO`, the fresh
-     `.MTREE`, and `usr/` 鈥?deliberately excluding dev-only files
-     (`README.md`, `GBC_PLAN.md`, `src/`, `scripts/`, `.build-venv/`),
-     same as a real pacman package never ships its own build scripts.
-   - Compresses that tar with `zstandard.ZstdCompressor(level=19)` and
-     writes the `.pkg.tar.zst`.
-
-**Known gap:** an archive was built and produced valid output (7z listed
-it as containing one member; `7z i`'s missing-zstd-codec finding is why
-7z can't actually decode zstd itself, so that listing came from treating
-the outer container generically, not from reading the real content) but
-full content verification 鈥?decompressing with `zstandard` and confirming
-every expected file round-trips correctly 鈥?was started and not finished
-before other work took priority. That archive no longer exists on disk
-(this directory has changed substantially since 鈥?aliases, prompt fixes,
-the `.PKGINFO` bump 鈥?so it was stale anyway). Re-run `build-pkg.ps1` and
-verify the *current* output before trusting it, rather than assuming the
-mechanism still works exactly as last observed.
+- **Regenerates `.MTREE`** from the actual current file contents
+  (`.PKGINFO`, `.BUILDINFO`, everything under `usr/`).
+- Builds a GNU-format tar of `.PKGINFO`, `.BUILDINFO`, the fresh `.MTREE`
+  and `usr/`, with root ownership, mode 755 for `usr/bin` and directories
+  and 644 for everything else. Dev-only files (`README.md`, `GBC_PLAN.md`,
+  `src/`, `scripts/`, `doc/`) are excluded, like a real pacman package.
+- Compresses it with `zstandard.ZstdCompressor(level=19)`.
 
 ## Possible future work
 
@@ -616,9 +597,8 @@ mechanism still works exactly as last observed.
   plots, stored named functions, implicit-equation graphing, verifying
   ANSI color in a real interactive `cmd.exe` window.
 - `gbc`'s aspect-ratio flattening on `y = x`-style plots (see "Aspect
-  ratio (attempted fix, reverted)" above) 鈥?needs a fix validated against
+  ratio (attempted fix, reverted)" above) — needs a fix validated against
   a real terminal's actual `cols`/`rows`, not just piped/non-interactive
   testing.
-- Finish verifying `build-pkg.ps1`'s output (see "Packaging" above): build
-  a fresh `.pkg.tar.zst` and confirm with `zstandard` that every expected
-  file decompresses and round-trips correctly.
+- Fix known `scilib.bc` edge cases: `pw`/`ln`/`log*` on non-positive input,
+  and domain checks in `ncr`/`npr`/`fact`.

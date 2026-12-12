@@ -6,8 +6,8 @@ freshly regenerated .MTREE, and everything under usr/. Dev-only files
 (README.md, GBC_PLAN.md, src/, scripts/, the build venv) are excluded,
 same as a real pacman package never ships its own build scripts.
 
-Run via build-pkg.ps1, which sets up the uv-managed venv this needs
-(zstandard) and then invokes this script with that venv's python.
+Needs the `zstandard` package: pip install zstandard, then
+python scripts/build_pkg.py (the GitHub Action does exactly this).
 """
 
 import gzip
