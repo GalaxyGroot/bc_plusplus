@@ -39,13 +39,14 @@ class Gbc
 
     static int Main(string[] args)
     {
-        string exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        sbcExePath = Path.Combine(exeDir, "sbc.exe");
+        string exeDir = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".")) + Path.DirectorySeparatorChar);
+        bool isWindows = Path.DirectorySeparatorChar == '\\';
+        sbcExePath = Path.Combine(exeDir, isWindows ? "sbc.exe" : "sbc");
         helpPath = Path.GetFullPath(Path.Combine(exeDir, "..", "share", "bc", "gbc.help.txt"));
 
         if (!File.Exists(sbcExePath))
         {
-            Console.Error.WriteLine("gbc: cannot find sbc.exe next to gbc.exe (" + sbcExePath + ")");
+            Console.Error.WriteLine("gbc: cannot find sbc next to gbc (" + sbcExePath + ")");
             return 1;
         }
 

@@ -17,16 +17,18 @@ It keeps the real GNU `bc` and `dc` untouched and adds two friendly tools on top
 
 ## 1. Install
 
+### Windows
+
 You need Windows with **Git for Windows** (Git Bash) or **MSYS2** installed.
 The bundled `bc.exe` needs the MSYS runtime DLLs, which those provide.
 
-1. Download `bc-plus-plus-1.09.1-1-x86_64.pkg.tar.zst`
+1. Download `bc-plus-plus-1.09.2-1-x86_64.pkg.tar.zst`
    from the repo's **Actions** tab (latest run, *Artifacts*), or from
-   **Releases** once a version tag such as `v1.09.1` has been published.
+   **Releases** once a version tag such as `v1.09.2` has been published.
 2. Pick one:
-   - **MSYS2:** `pacman -U bc-plus-plus-1.09.1-1-x86_64.pkg.tar.zst`
+   - **MSYS2:** `pacman -U bc-plus-plus-1.09.2-1-x86_64.pkg.tar.zst`
      (it replaces the stock `bc` package).
-   - **Any folder:** unpack it (`tar -xf bc-plus-plus-1.09.1-1-x86_64.pkg.tar.zst`,
+   - **Any folder:** unpack it (`tar -xf bc-plus-plus-1.09.2-1-x86_64.pkg.tar.zst`,
      in PowerShell or cmd; Windows 11's `tar` understands `.zst`), then open
      **Git Bash** in that folder and run the commands from `usr/bin`:
      ```
@@ -37,19 +39,35 @@ The bundled `bc.exe` needs the MSYS runtime DLLs, which those provide.
 
 ### Linux and macOS
 
-**Not supported yet.** `bc.exe`, `dc.exe`, `sbc.exe` and `gbc.exe` in this package are
-Windows programs, and `gbc` is a .NET Framework app, so none of them run
-natively on Linux or macOS. What does work today is the math library:
+Each release has a `.tar.gz` for your system (pick the one that matches):
 
-```
-# needs GNU bc 1.07 or newer (on macOS: brew install bc)
-BC_LINE_LENGTH=0 bc -l usr/share/bc/scilib.bc
-```
+| System | File |
+|---|---|
+| Linux, Intel/AMD | `bc-plus-plus-1.09.2-linux-x64.tar.gz` |
+| Linux, ARM (e.g. Raspberry Pi 4/5) | `bc-plus-plus-1.09.2-linux-arm64.tar.gz` |
+| macOS, Apple Silicon (M1 and newer) | `bc-plus-plus-1.09.2-osx-arm64.tar.gz` |
+| macOS, Intel | `bc-plus-plus-1.09.2-osx-x64.tar.gz` |
 
-That gives you the `sbc` function set (`sin`, `log10`, `fact`, `pw`, ...). It
-has no banner or `sbc>` prompt and no `1e9` rewriting, and there is no `gbc`.
-This route is untested on those systems. A proper cross-platform `sbc`/`gbc`
-is on the to-do list.
+1. Install **GNU bc 1.07 or newer** (it is not bundled):
+   - Debian/Ubuntu: `sudo apt install bc`
+   - macOS: `brew install bc` (the bc that ships with macOS is not GNU bc)
+2. Unpack and run:
+   ```
+   tar -xzf bc-plus-plus-1.09.2-linux-x64.tar.gz
+   cd bc-plus-plus-1.09.2-linux-x64
+   ./bin/sbc          # scientific calculator
+   ./bin/gbc          # graphing calculator
+   ```
+3. macOS only: if Gatekeeper blocks the programs, run
+   `xattr -dr com.apple.quarantine .` in the unpacked folder.
+
+`sbc` and `gbc` need no .NET install. They use the `bc` found on your `PATH`,
+or the one named in the `SBC_BC` environment variable. Your system already has
+`dc`, so it is not included. On these systems `bc` and `dc` are simply your
+system's own.
+
+The Linux/macOS builds are tested automatically on x64 Linux and Apple
+Silicon; the ARM Linux and Intel macOS files are built but not run in CI.
 
 ## 2. Try it in one minute
 
@@ -182,7 +200,7 @@ A printable version of this diagram is in [`doc/architecture.html`](doc/architec
 - `sbc` handles input line by line, so bc's own line-editing shortcuts
   (such as Ctrl+R search) are not available inside `sbc`.
 - The stock `bc.exe` and `dc.exe` are unmodified. Only `.PKGINFO` was changed
-  (package name `bc-plus-plus`, version `1.09.1-1`, so it can't be mistaken for
+  (package name `bc-plus-plus`, version `1.09.2-1`, so it can't be mistaken for
   upstream bc, which has no 1.09.0 release).
 
 ## License

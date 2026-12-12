@@ -27,17 +27,60 @@ class Sbc
                 : m.Value);
     }
 
+    static bool IsWindows { get { return Path.DirectorySeparatorChar == '\\'; } }
+
+    // Windows: the bc.exe shipped next to sbc.exe. Linux/macOS: GNU bc from
+    // the SBC_BC environment variable or from PATH (bc is not bundled there).
+    static string FindBc(string exeDir)
+    {
+        if (IsWindows) return Path.Combine(exeDir, "bc.exe");
+        string fromEnv = Environment.GetEnvironmentVariable("SBC_BC");
+        if (!string.IsNullOrEmpty(fromEnv)) return fromEnv;
+        string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var dir in path.Split(':'))
+        {
+            if (dir.Length == 0) continue;
+            string cand = Path.Combine(dir, "bc");
+            if (File.Exists(cand)) return cand;
+        }
+        return Path.Combine(exeDir, "bc"); // not found; reported by the caller
+    }
+
+    // bc 1.06 and BSD bc lack the print statement and -q handling scilib needs
+    static void WarnIfNotGnuBc(string bcPath)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo
+            {
+                FileName = bcPath, Arguments = "--version",
+                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+            };
+            using (var p = Process.Start(psi))
+            {
+                string o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
+                p.WaitForExit(3000);
+                if (o.IndexOf("GNU bc", StringComparison.OrdinalIgnoreCase) < 0)
+                    Console.Error.WriteLine("sbc: warning: " + bcPath + " does not look like GNU bc (needs 1.07+; macOS: brew install bc)");
+            }
+        }
+        catch (Exception) { }
+    }
+
     static int Main(string[] args)
     {
-        string exeDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-        string bcPath = Path.Combine(exeDir, "bc.exe");
+        string exeDir = Path.GetDirectoryName(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, ".")) + Path.DirectorySeparatorChar);
+        string bcPath = FindBc(exeDir);
         string libPath = Path.GetFullPath(Path.Combine(exeDir, "..", "share", "bc", "scilib.bc"));
 
         if (!File.Exists(bcPath))
         {
-            Console.Error.WriteLine("sbc: cannot find bc.exe next to sbc.exe (" + bcPath + ")");
+            Console.Error.WriteLine(IsWindows
+                ? "sbc: cannot find bc.exe next to sbc.exe (" + bcPath + ")"
+                : "sbc: cannot find GNU bc on PATH (install it: apt install bc / brew install bc, or set SBC_BC)");
             return 1;
         }
+        if (!IsWindows) WarnIfNotGnuBc(bcPath);
         if (!File.Exists(libPath))
         {
             Console.Error.WriteLine("sbc: cannot find scilib.bc (" + libPath + ")");
