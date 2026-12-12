@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Usage: pack_unix.sh <rid>   (run from the repo root, after dotnet publish
-# put sbc and gbc into out/bin). Writes bc-plus-plus-<ver>-<rid>.tar.gz and
+# put sbc into out/sbc and gbc into out/gbc). Writes bc-plus-plus-<ver>-<rid>.tar.gz and
 # prints its name as the last line.
 set -eux
 rid="$1"
@@ -8,7 +8,9 @@ ver=$(grep '^pkgver' .PKGINFO | sed 's/^pkgver *= *//' | tr -d '\r' | cut -d- -f
 name="bc-plus-plus-${ver}-${rid}"
 rm -rf "$name" "$name.tar.gz"
 mkdir -p "$name/bin" "$name/share/bc"
-cp out/bin/sbc out/bin/gbc "$name/bin/"
+ls -laR out | head -60 || true
+cp out/sbc/sbc "$name/bin/sbc"
+cp out/gbc/gbc "$name/bin/gbc"
 cp usr/share/bc/scilib.bc usr/share/bc/scilib.help.txt usr/share/bc/gbc.help.txt "$name/share/bc/"
 cp LICENSE "$name/LICENSE"
 cp build/README-unix.txt "$name/README.txt"

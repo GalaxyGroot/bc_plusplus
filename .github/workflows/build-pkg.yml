@@ -103,9 +103,9 @@ jobs:
       - name: Publish sbc and gbc
         run: |
           for app in sbc gbc; do
-            dotnet publish build/$app.csproj -c Release -r ${{ matrix.rid }} -o out/bin
+            dotnet publish build/$app.csproj -c Release -r ${{ matrix.rid }} -o "$PWD/out/$app"
           done
-          ls -l out/bin
+          ls -laR out | head -60
 
       - name: Assemble tar.gz
         id: pack
