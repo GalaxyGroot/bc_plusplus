@@ -185,36 +185,6 @@ A printable version of this diagram is in [`doc/architecture.html`](doc/architec
   (package name `bc-plus-plus`, version `1.09.0-1`, so it can't be mistaken for
   upstream bc, which has no 1.09.0 release).
 
-## 6. Build it yourself
-
-Every push to `main` builds the package in GitHub Actions
-(`.github/workflows/build-pkg.yml`): it compiles `sbc.exe` and `gbc.exe` from
-`src/*.cs` and writes the `.pkg.tar.zst`. Locally:
-
-```
-pip install zstandard
-python scripts/build_pkg.py
-```
-
-Compiling the launchers needs the C# compiler that ships with Windows:
-`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:exe /out:usr\bin\sbc.exe src\sbc.cs`
-
-## 7. What's in this repo
-
-```
-usr/bin/            bc.exe dc.exe (stock) + sbc, gbc (custom, .exe and sh versions)
-usr/share/bc/       scilib.bc and the help texts printed by `help` / `-l`
-usr/share/man,info/ original bc and dc manuals
-src/                C# sources for sbc.exe and gbc.exe
-scripts/            build_pkg.py (packages everything as .pkg.tar.zst)
-doc/                bc.txt, dc.txt manuals, architecture.html, DEVELOPER_NOTES.md
-.github/workflows/  CI that builds the package
-```
-
-Deeper technical notes (prompt synchronisation, scientific-notation rewriting,
-design history) live in [`doc/DEVELOPER_NOTES.md`](doc/DEVELOPER_NOTES.md) and
-[`GBC_PLAN.md`](GBC_PLAN.md).
-
 ## License
 
 GPL, see [`LICENSE`](LICENSE). GNU `bc` and `dc` are copyright the Free Software Foundation.
