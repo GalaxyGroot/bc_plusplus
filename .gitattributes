@@ -1,0 +1,4 @@
+usr/bin/sbc text eol=lf
+usr/bin/gbc text eol=lf
+*.gz binary
+*.exe binary
