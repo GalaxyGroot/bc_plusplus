@@ -72,10 +72,29 @@ define rad(x) {
     return x * pi / 180
 }
 
+/* --- domain helpers --------------------------------------------------
+ * bc has no way to raise an error on purpose, so scilib prints a message
+ * and then divides by zero: that gives a normal "Runtime error", returns no
+ * value, and leaves the session running (gbc reads that as "no point").   */
+
+/* 1 if x has no fractional part, else 0 */
+define isint(x) {
+    auto os, r
+    os = scale
+    scale = 0
+    r = (x == x / 1)
+    scale = os
+    return r
+}
+
 /* --- logs / exponentials (l, e already built in via -l) --- */
 
 /* friendly alias for bc's l(x): "ln" is the standard name for natural log */
 define ln(x) {
+    if (x <= 0) {
+        print "ln: x must be > 0\n"
+        return (1 / 0)
+    }
     return l(x)
 }
 
@@ -85,24 +104,38 @@ define exp(x) {
 }
 
 define log10(x) {
-    return l(x) / l(10)
+    return ln(x) / l(10)
 }
 
 define log2(x) {
-    return l(x) / l(2)
+    return ln(x) / l(2)
 }
 
 define logb(x, b) {
-    return l(x) / l(b)
+    if (b <= 0 || b == 1) {
+        print "logb: base must be > 0 and != 1\n"
+        return (1 / 0)
+    }
+    return ln(x) / l(b)
 }
 
 define exp10(x) {
     return e(x * l(10))
 }
 
-/* real (non-integer) exponent: x^y for x > 0 */
+/* real (non-integer) exponent: x^y.
+ * x > 0: any y.  x == 0: y >= 0.  x < 0: only whole-number y. */
 define pw(x, y) {
-    return e(y * l(x))
+    if (x > 0) return e(y * l(x))
+    if (x == 0) {
+        if (y > 0) return 0
+        if (y == 0) return 1
+        print "pw: 0 to a negative power is undefined\n"
+        return (1 / 0)
+    }
+    if (isint(y)) return x ^ y
+    print "pw: negative base needs a whole-number exponent\n"
+    return (1 / 0)
 }
 
 /* friendly alias for pw(x,y), matching pow() in most other languages */
@@ -113,16 +146,30 @@ define pow(x, y) {
 /* --- combinatorics --- */
 define fact(n) {
     auto i, r
+    if (n < 0 || !isint(n)) {
+        print "fact: n must be a whole number >= 0\n"
+        return (1 / 0)
+    }
     r = 1
     for (i = 2; i <= n; i++) r *= i
     return r
 }
 
 define ncr(n, r) {
+    if (n < 0 || r < 0 || !isint(n) || !isint(r)) {
+        print "ncr: n and r must be whole numbers >= 0\n"
+        return (1 / 0)
+    }
+    if (r > n) return 0
     return fact(n) / (fact(r) * fact(n - r))
 }
 
 define npr(n, r) {
+    if (n < 0 || r < 0 || !isint(n) || !isint(r)) {
+        print "npr: n and r must be whole numbers >= 0\n"
+        return (1 / 0)
+    }
+    if (r > n) return 0
     return fact(n) / fact(n - r)
 }
 
@@ -146,6 +193,8 @@ define gcd(x, y) {
     auto os, t
     os = scale
     scale = 0
+    x = abs(x)
+    y = abs(y)
     while (y != 0) {
         t = y
         y = x % y
@@ -181,6 +230,11 @@ define ceil(x) {
 
 define round(x, d) {
     auto os, t, m
+    if (d < 0) {
+        /* bc has no negative scale: round x / 10^-d to a whole number */
+        m = 10 ^ (-d)
+        return round(x / m, 0) * m
+    }
     os = scale
     m = 10^d
     scale = 20

@@ -14,12 +14,17 @@ class Sbc
     // Uses lookbehind/lookahead instead of \b: \b would refuse to match a
     // bare ".5e2" at the start of a line, since \b requires a \w char on one
     // side and '.' isn't one.
+    // The first alternative swallows "string literals" whole so numbers
+    // inside print "..." are left untouched.
     static readonly Regex SciNotation = new Regex(
-        @"(?<![\w.])(\d+\.\d+|\.\d+|\d+)e([+-]?\d+)(?!\w)");
+        "\"[^\"]*\"|(?<![\\w.])(\\d+\\.\\d+|\\.\\d+|\\d+)e([+-]?\\d+)(?!\\w)");
 
     static string RewriteSci(string line)
     {
-        return SciNotation.Replace(line, m => "(" + m.Groups[1].Value + "*10^" + m.Groups[2].Value + ")");
+        return SciNotation.Replace(line, m =>
+            m.Groups[1].Success
+                ? "(" + m.Groups[1].Value + "*10^" + m.Groups[2].Value + ")"
+                : m.Value);
     }
 
     static int Main(string[] args)
@@ -108,6 +113,10 @@ class Sbc
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
         };
+        // bc wraps long numbers at 70 columns with a trailing "\"; turn that
+        // off unless the caller chose a width (BC_LINE_LENGTH=0 disables it)
+        if (Environment.GetEnvironmentVariable("BC_LINE_LENGTH") == null)
+            psi.EnvironmentVariables["BC_LINE_LENGTH"] = "0";
 
         using (var p = Process.Start(psi))
         {

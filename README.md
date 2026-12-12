@@ -587,6 +587,19 @@ The script:
   `src/`, `scripts/`, `doc/`) are excluded, like a real pacman package.
 - Compresses it with `zstandard.ZstdCompressor(level=19)`.
 
+## Recent fixes
+
+- `scilib.bc`: domain checks. `ln`/`log10`/`log2`/`logb` reject non-positive
+  input; `pw` handles `x <= 0` (and no longer crashes bc); `fact`/`ncr`/`npr`
+  reject negative or fractional input and `ncr(n,r)` is 0 for `r > n`;
+  `gcd` returns a non-negative result; `round(x,-n)` works; new `isint(x)`.
+- `sbc`/`gbc`: long numbers are no longer wrapped at 70 columns
+  (`BC_LINE_LENGTH=0` unless you set it); `1e5` inside a `"string"` is not
+  rewritten.
+- `gbc`: bc errors on one-off lines are shown; `zoomlevel=5` / `y == 3`
+  are no longer mistaken for commands; stderr is drained on a thread, so a
+  plot of a bad expression cannot hang.
+
 ## Possible future work
 
 - Add this package's `usr\bin` to `PATH` (or install into a real MSYS2 tree)
@@ -600,5 +613,6 @@ The script:
   ratio (attempted fix, reverted)" above) — needs a fix validated against
   a real terminal's actual `cols`/`rows`, not just piped/non-interactive
   testing.
-- Fix known `scilib.bc` edge cases: `pw`/`ln`/`log*` on non-positive input,
-  and domain checks in `ncr`/`npr`/`fact`.
+- `gbc` keeps no state between input lines (each line runs in a fresh
+  `sbc`), so variables/functions defined at the `gbc>` prompt are not
+  remembered.

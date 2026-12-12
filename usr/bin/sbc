@@ -4,6 +4,7 @@
 # support) into (1*10^9) before bc ever sees it. Only lowercase 'e' is
 # rewritten: uppercase E is left alone since it's a legal hex digit in bc
 # when ibase > 14.
+export BC_LINE_LENGTH="${BC_LINE_LENGTH:-0}"   # do not wrap long numbers at 70 columns
 dir=$(cd "$(dirname "$0")" && pwd)
 
 # sbc repurposes -l/--list as "print the scientific function cheat sheet",

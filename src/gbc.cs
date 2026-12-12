@@ -65,12 +65,12 @@ class Gbc
 
             if (line == "quit" || line == "exit") break;
             else if (line == "help" || line == "-l" || line == "--list") PrintHelp();
-            else if (line.StartsWith("zoom")) HandleZoom(line);
-            else if (line.StartsWith("translate")) HandleTranslate(line);
+            else if (IsCmd(line, "zoom")) HandleZoom(line);
+            else if (IsCmd(line, "translate")) HandleTranslate(line);
             else if (line == "reset") HandleReset();
             else if (line == "status") HandleStatus();
             else if (line == "clear") { curves.Clear(); Console.WriteLine("Graph cleared."); }
-            else if (line.StartsWith("y") && FirstEquals(line) >= 0 && line.Substring(0, FirstEquals(line)).Trim() == "y")
+            else if (IsPlotLine(line))
                 HandlePlot(line.Substring(FirstEquals(line) + 1).Trim());
             else
                 HandleEvalOnce(line);
@@ -83,6 +83,22 @@ class Gbc
     static int FirstEquals(string s)
     {
         return s.IndexOf('=');
+    }
+
+    // true only for the whole command word ("zoom 5", "zoom"), so bc
+    // variables such as "zoomlevel=5" or "translate_x" are not hijacked
+    static bool IsCmd(string line, string cmd)
+    {
+        return line == cmd || line.StartsWith(cmd + " ") || line.StartsWith(cmd + "\t");
+    }
+
+    // "y = expr" plots; "y == 3" (comparison) and "y=" (empty) do not
+    static bool IsPlotLine(string line)
+    {
+        int eq = FirstEquals(line);
+        if (eq < 0) return false;
+        if (eq + 1 < line.Length && line[eq + 1] == '=') return false;
+        return line.Substring(0, eq).Trim() == "y";
     }
 
     static void PrintHelp()
@@ -176,6 +192,10 @@ class Gbc
         var lines = new List<string> { expr, "quit" };
         string output = RunSbcBatch(lines, captureOutput: true);
         Console.Write(output);
+        // bc's runtime/syntax errors arrive on stderr; show them instead of
+        // swallowing them (plot redraws still ignore stderr - bad samples
+        // just become gaps)
+        if (lastStderr.Trim().Length > 0) Console.Write(lastStderr);
     }
 
     // --- sampling / rendering ---
@@ -231,6 +251,9 @@ class Gbc
         catch { /* stdout/console not a real console (e.g. redirected) - keep defaults */ }
     }
 
+    // stderr text of the most recent RunSbcBatch call
+    static string lastStderr = "";
+
     // runs bc script through sbc.exe non-interactively; when captureOutput is
     // true, stdout is captured and returned instead of going to the console
     static string RunSbcBatch(List<string> scriptLines, bool captureOutput)
@@ -244,16 +267,26 @@ class Gbc
             RedirectStandardOutput = captureOutput,
             RedirectStandardError = true,
         };
+        // never let bc wrap long numbers with "\" + newline: the sample
+        // parser expects exactly one number per line
+        psi.EnvironmentVariables["BC_LINE_LENGTH"] = "0";
 
         using (var p = Process.Start(psi))
         {
+            // drain stderr on its own thread: reading stdout to the end and
+            // stderr afterwards can deadlock once the stderr pipe fills up
+            // (e.g. one runtime error per sample on a bad expression)
+            var err = new StringBuilder();
+            p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (err) err.AppendLine(e.Data); };
+            p.BeginErrorReadLine();
+
             p.StandardInput.NewLine = "\n";
             foreach (var l in scriptLines) p.StandardInput.WriteLine(l);
             p.StandardInput.Close();
 
             string stdout = captureOutput ? p.StandardOutput.ReadToEnd() : null;
-            p.StandardError.ReadToEnd(); // drain so the child doesn't block on a full pipe
             p.WaitForExit();
+            lock (err) lastStderr = err.ToString();
             return stdout;
         }
     }
