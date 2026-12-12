@@ -20,13 +20,13 @@ It keeps the real GNU `bc` and `dc` untouched and adds two friendly tools on top
 You need Windows with **Git for Windows** (Git Bash) or **MSYS2** installed.
 The bundled `bc.exe` needs the MSYS runtime DLLs, which those provide.
 
-1. Download `bc-plus-plus-1.09.0-1-x86_64.pkg.tar.zst`
+1. Download `bc-plus-plus-1.09.1-1-x86_64.pkg.tar.zst`
    from the repo's **Actions** tab (latest run, *Artifacts*), or from
-   **Releases** once a version tag such as `v1.09.0` has been published.
+   **Releases** once a version tag such as `v1.09.1` has been published.
 2. Pick one:
-   - **MSYS2:** `pacman -U bc-plus-plus-1.09.0-1-x86_64.pkg.tar.zst`
+   - **MSYS2:** `pacman -U bc-plus-plus-1.09.1-1-x86_64.pkg.tar.zst`
      (it replaces the stock `bc` package).
-   - **Any folder:** unpack it (`tar -xf bc-plus-plus-1.09.0-1-x86_64.pkg.tar.zst`,
+   - **Any folder:** unpack it (`tar -xf bc-plus-plus-1.09.1-1-x86_64.pkg.tar.zst`,
      in PowerShell or cmd; Windows 11's `tar` understands `.zst`), then open
      **Git Bash** in that folder and run the commands from `usr/bin`:
      ```
@@ -182,7 +182,7 @@ A printable version of this diagram is in [`doc/architecture.html`](doc/architec
 - `sbc` handles input line by line, so bc's own line-editing shortcuts
   (such as Ctrl+R search) are not available inside `sbc`.
 - The stock `bc.exe` and `dc.exe` are unmodified. Only `.PKGINFO` was changed
-  (package name `bc-plus-plus`, version `1.09.0-1`, so it can't be mistaken for
+  (package name `bc-plus-plus`, version `1.09.1-1`, so it can't be mistaken for
   upstream bc, which has no 1.09.0 release).
 
 ## License
